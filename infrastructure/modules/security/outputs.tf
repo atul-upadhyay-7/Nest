@@ -32,3 +32,13 @@ output "tasks_sg_id" {
   description = "The ID of the ECS tasks security group."
   value       = aws_security_group.tasks.id
 }
+
+output "search_efs_sg_id" {
+  description = "The ID of the search EFS security group."
+  value       = aws_security_group.search_efs.id
+}
+
+output "search_sg_id" {
+  description = "The ID of the search service security group."
+  value       = aws_security_group.search.id
+}

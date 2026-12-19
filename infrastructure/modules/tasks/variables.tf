@@ -194,3 +194,15 @@ variable "update_project_health_scores_task_memory" {
   type        = string
   default     = "1024"
 }
+
+variable "search_reindex_task_cpu" {
+  description = "The CPU for the search-reindex task."
+  type        = string
+  default     = "512"
+}
+
+variable "search_reindex_task_memory" {
+  description = "The memory for the search-reindex task."
+  type        = string
+  default     = "1024"
+}

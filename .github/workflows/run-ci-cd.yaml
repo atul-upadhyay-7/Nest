@@ -114,6 +114,11 @@ on:
         required: false
         type: string
         default: ''
+      search_backend:
+        description: Search backend Django uses (algolia or meilisearch)
+        required: false
+        default: algolia
+        type: string
       tasks_use_fargate_spot:
         description: Use Fargate spot for tasks
         required: true
@@ -334,6 +339,8 @@ jobs:
       index_task_definition: nest-${{ inputs.environment }}-index-data
       migrate_task_definition: nest-${{ inputs.environment }}-migrate
       release_version: ${{ needs.run-release-version-resolution.outputs.release_version }}
+      search_backend: ${{ inputs.search_backend }}
+      search_reindex_task_definition: nest-${{ inputs.environment }}-search-reindex
       tasks_use_fargate_spot: ${{ inputs.tasks_use_fargate_spot }}
       tf_state_key: ${{ inputs.environment }}/terraform.tfstate
 

@@ -77,3 +77,18 @@ output "tasks_subnet_ids" {
   description = "A list of private subnet IDs for ECS tasks."
   value       = module.networking.private_subnet_ids
 }
+
+output "search_cluster_name" {
+  description = "The name of the ECS cluster that runs the search service."
+  value       = module.search.ecs_cluster_name
+}
+
+output "search_service_name" {
+  description = "The name of the ECS search service."
+  value       = module.search.ecs_service_name
+}
+
+output "search_url" {
+  description = "The internal URL of the Meilisearch server."
+  value       = module.search.meilisearch_url
+}

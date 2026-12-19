@@ -117,6 +117,15 @@ on:
         description: Release version to deploy
         required: true
         type: string
+      search_backend:
+        description: Search backend Django uses (algolia or meilisearch)
+        required: false
+        default: algolia
+        type: string
+      search_reindex_task_definition:
+        description: ECS task definition for the search reindex task
+        required: true
+        type: string
       tasks_use_fargate_spot:
         description: Use Fargate spot for tasks
         required: true
@@ -234,6 +243,7 @@ jobs:
             frontend_use_fargate_spot=${{ inputs.frontend_use_fargate_spot }}
             frontend_image_tag="${{ inputs.release_version }}"
             project_name="nest"
+            search_backend="${{ inputs.search_backend }}"
             tasks_use_fargate_spot=${{ inputs.tasks_use_fargate_spot }}
           working-directory: infrastructure/live
 
@@ -245,11 +255,22 @@ jobs:
             echo "backend_service_name=$(tofu output -raw backend_service_name)"
             echo "frontend_cluster_name=$(tofu output -raw frontend_cluster_name)"
             echo "frontend_service_name=$(tofu output -raw frontend_service_name)"
+            echo "search_cluster_name=$(tofu output -raw search_cluster_name)"
+            echo "search_service_name=$(tofu output -raw search_service_name)"
             echo "tasks_cluster_name=$(tofu output -raw tasks_cluster_name)"
             echo "tasks_security_group_id=$(tofu output -raw tasks_security_group_id)"
             echo "tasks_subnet_ids=$(tofu output -json tasks_subnet_ids | jq -r 'join(",")')"
           } >> "$GITHUB_OUTPUT"
         working-directory: infrastructure/live
+
+      - name: Wait for search service stability
+        env:
+          CLUSTER_NAME: ${{ steps.tf-outputs.outputs.search_cluster_name }}
+          SERVICE_NAME: ${{ steps.tf-outputs.outputs.search_service_name }}
+        run: |
+          aws ecs wait services-stable \
+            --cluster "$CLUSTER_NAME" \
+            --services "$SERVICE_NAME"
 
       - name: Run ECS migrate task
         id: migrate-task
@@ -321,6 +342,25 @@ jobs:
           fi
 
           echo "Index-data task started successfully (runs async, ~30 min)"
+
+      - name: Run ECS search-reindex task
+        env:
+          CLUSTER_NAME: ${{ steps.tf-outputs.outputs.tasks_cluster_name }}
+          TASK_DEFINITION: ${{ inputs.search_reindex_task_definition }}
+          TASKS_SECURITY_GROUP_ID: ${{ steps.tf-outputs.outputs.tasks_security_group_id }}
+          TASKS_SUBNET_IDS: ${{ steps.tf-outputs.outputs.tasks_subnet_ids }}
+        run: |
+          RESPONSE=$(aws ecs run-task \
+            --cluster "$CLUSTER_NAME" \
+            --task-definition "$TASK_DEFINITION" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[$TASKS_SUBNET_IDS],securityGroups=[$TASKS_SECURITY_GROUP_ID],assignPublicIp=DISABLED}")
+
+          if [ "$(echo "$RESPONSE" | jq '.failures | length')" -gt 0 ] || [ "$(echo "$RESPONSE" | jq '.tasks | length')" -eq 0 ]; then
+            echo "Error: could not start $TASK_DEFINITION on $CLUSTER_NAME"
+            echo "$RESPONSE" | jq '.failures'
+            exit 1
+          fi
 
       - name: Wait for backend service stability
         env:

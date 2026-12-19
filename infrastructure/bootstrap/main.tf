@@ -493,6 +493,7 @@ data "aws_iam_policy_document" "part_two" {
     sid    = "KMSKeyUsageAndPolicy"
     effect = "Allow"
     actions = [
+      "kms:CreateGrant",
       "kms:Decrypt",
       "kms:Encrypt",
       "kms:GenerateDataKey",
@@ -588,6 +589,47 @@ data "aws_iam_policy_document" "part_two" {
         "arn:aws:s3:::${var.shared_data_bucket_name}/*",
       ] : []
     )
+  }
+}
+
+data "aws_iam_policy_document" "part_four" {
+  statement {
+    sid    = "EFSManagement"
+    effect = "Allow"
+    actions = [
+      "elasticfilesystem:CreateAccessPoint",
+      "elasticfilesystem:CreateFileSystem",
+      "elasticfilesystem:CreateMountTarget",
+      "elasticfilesystem:DeleteAccessPoint",
+      "elasticfilesystem:DeleteFileSystem",
+      "elasticfilesystem:DeleteMountTarget",
+      "elasticfilesystem:DescribeAccessPoints",
+      "elasticfilesystem:DescribeFileSystems",
+      "elasticfilesystem:DescribeMountTargets",
+      "elasticfilesystem:ListTagsForResource",
+      "elasticfilesystem:TagResource",
+      "elasticfilesystem:UntagResource",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ServiceDiscoveryManagement"
+    effect = "Allow"
+    actions = [
+      "servicediscovery:CreatePrivateDnsNamespace",
+      "servicediscovery:CreateService",
+      "servicediscovery:DeleteNamespace",
+      "servicediscovery:DeleteService",
+      "servicediscovery:GetNamespace",
+      "servicediscovery:GetService",
+      "servicediscovery:ListTagsForResource",
+      "servicediscovery:TagResource",
+      "servicediscovery:UntagResource",
+      "servicediscovery:UpdatePrivateDnsNamespace",
+      "servicediscovery:UpdateService",
+    ]
+    resources = ["*"]
   }
 }
 
@@ -700,7 +742,24 @@ resource "aws_iam_role_policy_attachment" "attach_part_two" {
   policy_arn = aws_iam_policy.part_two.arn
 }
 
+resource "aws_iam_policy" "part_four" {
+  name   = "${var.project_name}-${var.environment}-part-four-terraform"
+  policy = data.aws_iam_policy_document.part_four.minified_json
+
+  lifecycle {
+    precondition {
+      condition     = length(data.aws_iam_policy_document.part_four.minified_json) <= local.iam_policy_size_limit
+      error_message = "part_four minified policy is ${length(data.aws_iam_policy_document.part_four.minified_json)} characters, exceeding the IAM managed policy size limit of ${local.iam_policy_size_limit} characters."
+    }
+  }
+}
+
 resource "aws_iam_role_policy_attachment" "attach_part_three" {
   role       = aws_iam_role.terraform.name
   policy_arn = aws_iam_policy.part_three.arn
+}
+
+resource "aws_iam_role_policy_attachment" "attach_part_four" {
+  role       = aws_iam_role.terraform.name
+  policy_arn = aws_iam_policy.part_four.arn
 }

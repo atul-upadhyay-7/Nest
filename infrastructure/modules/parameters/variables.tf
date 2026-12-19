@@ -95,3 +95,19 @@ variable "project_name" {
   description = "The name of the project."
   type        = string
 }
+
+variable "search_backend" {
+  description = "The search backend Django uses (algolia or meilisearch)."
+  type        = string
+  default     = "algolia"
+
+  validation {
+    condition     = contains(["algolia", "meilisearch"], var.search_backend)
+    error_message = "search_backend must be either 'algolia' or 'meilisearch'."
+  }
+}
+
+variable "django_meilisearch_url" {
+  description = "The internal URL of the Meilisearch server."
+  type        = string
+}

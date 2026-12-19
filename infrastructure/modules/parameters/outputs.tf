@@ -10,6 +10,8 @@ output "backend_ssm_parameter_arns" {
     "DJANGO_DB_NAME"                 = aws_ssm_parameter.django_db_name.arn
     "DJANGO_DB_PORT"                 = aws_ssm_parameter.django_db_port.arn
     "DJANGO_DB_USER"                 = aws_ssm_parameter.django_db_user.arn
+    "DJANGO_MEILISEARCH_URL"         = aws_ssm_parameter.django_meilisearch_url.arn
+    "DJANGO_SEARCH_BACKEND"          = aws_ssm_parameter.django_search_backend.arn
     "DJANGO_REDIS_HOST"              = aws_ssm_parameter.django_redis_host.arn
     "DJANGO_REDIS_USE_TLS"           = aws_ssm_parameter.django_redis_use_tls.arn
     "DJANGO_RELEASE_VERSION"         = aws_ssm_parameter.django_release_version.arn

@@ -25,4 +25,5 @@ frontend_max_count              = 6
 frontend_min_count              = 2
 frontend_use_fargate_spot       = false
 project_name                  = "nest"
+search_backend                = "algolia"
 tasks_use_fargate_spot        = false

@@ -152,3 +152,39 @@ run "test_shared_bucket_permissions_production" {
     error_message = "The environment with management privileges must have full read and write access to the shared data bucket via S3Management and S3WriteManagement."
   }
 }
+
+run "test_part_four_policy_size" {
+  command = plan
+
+  assert {
+    condition     = length(data.aws_iam_policy_document.part_four.minified_json) <= 6144
+    error_message = "part_four minified policy must stay within the IAM managed policy size limit."
+  }
+}
+
+run "test_search_permissions_in_part_four" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      strcontains(data.aws_iam_policy_document.part_four.json, "elasticfilesystem:CreateMountTarget"),
+      strcontains(data.aws_iam_policy_document.part_four.json, "elasticfilesystem:CreateAccessPoint"),
+      strcontains(data.aws_iam_policy_document.part_four.json, "servicediscovery:CreatePrivateDnsNamespace"),
+      strcontains(data.aws_iam_policy_document.part_four.json, "servicediscovery:CreateService"),
+      strcontains(data.aws_iam_policy_document.part_two.json, "kms:CreateGrant"),
+    ])
+    error_message = "part_four must let the deploy create the search EFS and DNS resources, and part_two must allow the EFS key grant."
+  }
+}
+
+run "test_search_permissions_not_in_part_one" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      !strcontains(data.aws_iam_policy_document.part_one.json, "elasticfilesystem:"),
+      !strcontains(data.aws_iam_policy_document.part_one.json, "servicediscovery:"),
+    ])
+    error_message = "part_one must stay limited to discovery permissions."
+  }
+}

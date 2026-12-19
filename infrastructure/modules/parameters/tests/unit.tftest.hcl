@@ -12,6 +12,7 @@ variables {
   django_db_user                = "nest_user"
   django_redis_host             = "redis.example.com"
   django_release_version        = "1.0.0"
+  django_meilisearch_url        = "http://search.nest-test.local:7700"
   django_settings_module        = "settings.staging"
   environment                   = "test"
   next_server_csrf_url          = "https://nest.owasp.dev/csrf"
@@ -365,5 +366,68 @@ run "test_nextauth_url_is_string" {
   assert {
     condition     = aws_ssm_parameter.nextauth_url.type == "String"
     error_message = "NEXTAUTH_URL must be stored as String."
+  }
+}
+
+run "test_django_meilisearch_url_path_format" {
+  command = plan
+
+  assert {
+    condition     = aws_ssm_parameter.django_meilisearch_url.name == "/${var.project_name}/${var.environment}/DJANGO_MEILISEARCH_URL"
+    error_message = "DJANGO_MEILISEARCH_URL must follow path: /{project}/{environment}/DJANGO_MEILISEARCH_URL."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.django_meilisearch_url.type == "String"
+    error_message = "DJANGO_MEILISEARCH_URL must be a plain String parameter."
+  }
+}
+
+run "test_django_search_backend_path_format" {
+  command = plan
+
+  assert {
+    condition     = aws_ssm_parameter.django_search_backend.name == "/${var.project_name}/${var.environment}/DJANGO_SEARCH_BACKEND"
+    error_message = "DJANGO_SEARCH_BACKEND must follow path: /{project}/{environment}/DJANGO_SEARCH_BACKEND."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.django_search_backend.value == "algolia"
+    error_message = "The search backend must default to algolia so merging changes nothing until it is switched."
+  }
+}
+
+run "test_django_search_backend_accepts_meilisearch" {
+  command = plan
+
+  variables {
+    search_backend = "meilisearch"
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.django_search_backend.value == "meilisearch"
+    error_message = "search_backend must be able to switch Django to Meilisearch."
+  }
+}
+
+run "test_invalid_search_backend" {
+  command = plan
+
+  variables {
+    search_backend = "elasticsearch"
+  }
+
+  expect_failures = [var.search_backend]
+}
+
+run "test_meilisearch_parameters_in_backend_map" {
+  command = apply
+
+  assert {
+    condition = (
+      output.backend_ssm_parameter_arns["DJANGO_MEILISEARCH_URL"] == aws_ssm_parameter.django_meilisearch_url.arn &&
+      output.backend_ssm_parameter_arns["DJANGO_SEARCH_BACKEND"] == aws_ssm_parameter.django_search_backend.arn
+    )
+    error_message = "The backend task must receive the Meilisearch URL and the backend switch."
   }
 }
