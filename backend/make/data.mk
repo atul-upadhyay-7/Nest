@@ -2,11 +2,12 @@
 
 .PHONY: dump-data enrich-data fetch-nest-dump index-data load-data load-data-e2e load-data-fuzz \
 	load-data-staging purge-data purge-data-e2e purge-data-fuzz recreate-schema restore-backup \
-	save-backup sync-data update-data upload-nest-dump backend-data-dump backend-data-enrich \
-	backend-data-fetch-nest-dump backend-data-index backend-data-load backend-data-load-e2e \
-	backend-data-load-fuzz backend-data-load-staging backend-data-purge backend-data-purge-e2e \
-	backend-data-purge-fuzz backend-data-recreate-schema backend-data-restore-backup \
-	backend-data-save-backup backend-data-sync backend-data-update backend-data-upload-nest-dump
+	save-backup search-reindex sync-data update-data upload-nest-dump backend-data-dump \
+	backend-data-enrich backend-data-fetch-nest-dump backend-data-index backend-data-load \
+	backend-data-load-e2e backend-data-load-fuzz backend-data-load-staging backend-data-purge \
+	backend-data-purge-e2e backend-data-purge-fuzz backend-data-recreate-schema \
+	backend-data-restore-backup backend-data-save-backup backend-data-search-reindex \
+	backend-data-sync backend-data-update backend-data-upload-nest-dump
 
 dump-data:
 	@$(MAKE) backend-data-dump
@@ -40,6 +41,9 @@ purge-data-e2e:
 
 purge-data-fuzz:
 	@$(MAKE) backend-data-purge-fuzz
+
+search-reindex: ## Reindex the Meilisearch index
+	@$(MAKE) backend-data-search-reindex
 
 recreate-schema: ## Recreate the local database schema
 	@$(MAKE) backend-data-recreate-schema
@@ -137,6 +141,15 @@ backend-data-save-backup:
 		--indent=2 | gzip > data/backup.json.gz.tmp && \
 		mv data/backup.json.gz.tmp data/backup.json.gz'" \
 		$(MAKE) backend-exec-command
+
+backend-data-search-reindex:
+	@if [ "$${DJANGO_SEARCH_BACKEND:-algolia}" = "meilisearch" ]; then \
+		echo "Indexing Nest data for Meilisearch"; \
+		CMD="python manage.py search_reindex chapters" $(MAKE) backend-exec-command; \
+		CMD="python manage.py search_reindex projects" $(MAKE) backend-exec-command; \
+	else \
+		echo "SEARCH_BACKEND is not meilisearch, skipping the Meilisearch reindex"; \
+	fi
 
 backend-data-sync:
 	@$(MAKE) backend-data-update

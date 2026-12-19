@@ -15,6 +15,8 @@ variables {
   django_release_version        = "1.0.0"
   django_settings_module        = "settings.staging"
   environment                   = "test"
+  meilisearch_api_key_arn       = "arn:aws:ssm:us-east-2:123456789012:parameter/nest/test/DJANGO_MEILISEARCH_API_KEY"
+  meilisearch_url_arn           = "arn:aws:ssm:us-east-2:123456789012:parameter/nest/test/DJANGO_MEILISEARCH_URL"
   next_server_csrf_url          = "https://nest.owasp.dev/csrf"
   next_server_graphql_url       = "https://nest.owasp.dev/graphql"
   nextauth_url                  = "https://nest.owasp.dev"
@@ -604,5 +606,59 @@ run "test_nextauth_secret_has_special_chars" {
   assert {
     condition     = random_string.nextauth_secret.special == true
     error_message = "NextAuth secret must include special characters."
+  }
+}
+
+run "test_django_search_backend_path_format" {
+  command = plan
+
+  assert {
+    condition     = aws_ssm_parameter.django_search_backend.name == "/${var.project_name}/${var.environment}/DJANGO_SEARCH_BACKEND"
+    error_message = "DJANGO_SEARCH_BACKEND must follow path: /{project}/{environment}/DJANGO_SEARCH_BACKEND."
+  }
+}
+
+run "test_django_search_backend_defaults_to_algolia" {
+  command = plan
+
+  assert {
+    condition     = aws_ssm_parameter.django_search_backend.value == "algolia"
+    error_message = "The search backend must default to algolia so merging changes nothing until it is switched."
+  }
+}
+
+run "test_django_search_backend_accepts_meilisearch" {
+  command = plan
+
+  variables {
+    search_backend = "meilisearch"
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.django_search_backend.value == "meilisearch"
+    error_message = "search_backend must be able to switch Django to Meilisearch."
+  }
+}
+
+run "test_invalid_search_backend" {
+  command = plan
+
+  variables {
+    search_backend = "elasticsearch"
+  }
+
+  expect_failures = [var.search_backend]
+}
+
+run "test_meilisearch_parameters_in_django_map" {
+  command = apply
+
+  assert {
+    condition = (
+      output.django_ssm_parameter_arns["DJANGO_MEILISEARCH_API_KEY"] == var.meilisearch_api_key_arn &&
+      output.django_ssm_parameter_arns["DJANGO_MEILISEARCH_URL"] == var.meilisearch_url_arn &&
+      output.django_ssm_parameter_arns["DJANGO_SEARCH_BACKEND"] == aws_ssm_parameter.django_search_backend.arn
+    )
+    error_message = "The backend task must receive the Meilisearch URL, API key and backend switch."
   }
 }

@@ -351,6 +351,17 @@ variable "redis_port" {
   }
 }
 
+variable "search_backend" {
+  description = "The search backend Django uses (algolia or meilisearch)."
+  type        = string
+  default     = "algolia"
+
+  validation {
+    condition     = contains(["algolia", "meilisearch"], var.search_backend)
+    error_message = "search_backend must be either 'algolia' or 'meilisearch'."
+  }
+}
+
 variable "secret_recovery_window_in_days" {
   description = "The number of days that Secrets Manager waits before it can delete the secret. Set to 0 to delete immediately."
   type        = number

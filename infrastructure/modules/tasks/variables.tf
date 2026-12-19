@@ -135,6 +135,18 @@ variable "project_name" {
   type        = string
 }
 
+variable "search_reindex_task_cpu" {
+  description = "The CPU for the search-reindex task."
+  type        = string
+  default     = "512"
+}
+
+variable "search_reindex_task_memory" {
+  description = "The memory for the search-reindex task."
+  type        = string
+  default     = "1024"
+}
+
 variable "sync_data_task_cpu" {
   description = "The CPU for the sync-data task."
   type        = string

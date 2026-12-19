@@ -192,15 +192,35 @@ module "parameters" {
   django_release_version        = var.django_release_version
   django_settings_module        = var.django_settings_module
   enable_additional_parameters  = var.enable_additional_parameters
+  meilisearch_api_key_arn       = module.search.meilisearch_api_key_arn
+  meilisearch_url_arn           = module.search.meilisearch_url_arn
   environment                   = var.environment
   next_server_csrf_url          = "https://${var.domain_name}/csrf/"
   next_server_graphql_url       = "https://${var.domain_name}/graphql/"
   nextauth_url                  = "https://${var.domain_name}"
   project_name                  = var.project_name
   redis_password_arn            = module.cache.redis_password_arn
+  search_backend                = var.search_backend
   slack_bot_token_suffix        = var.slack_bot_token_suffix
 }
 
+module "search" {
+  source = "../modules/search"
+
+  aws_region                     = var.aws_region
+  common_tags                    = local.common_tags
+  container_cpu                  = 512
+  container_memory               = 1024
+  efs_security_group_id          = module.security.search_efs_sg_id
+  environment                    = var.environment
+  kms_key_arn                    = module.kms.key_arn
+  private_subnet_ids             = module.networking.private_subnet_ids
+  project_name                   = var.project_name
+  search_security_group_id       = module.security.search_sg_id
+  secret_recovery_window_in_days = var.secret_recovery_window_in_days
+  use_fargate_spot               = var.backend_use_fargate_spot
+  vpc_id                         = module.networking.vpc_id
+}
 module "security" {
   source = "../modules/security"
 
@@ -211,6 +231,7 @@ module "security" {
   environment               = var.environment
   project_name              = var.project_name
   redis_port                = var.redis_port
+  search_port               = 7700
   vpc_endpoint_sg_id        = module.networking.vpc_endpoint_security_group_id
   vpc_id                    = module.networking.vpc_id
 }

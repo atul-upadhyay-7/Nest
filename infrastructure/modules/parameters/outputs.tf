@@ -22,6 +22,9 @@ output "django_ssm_parameter_arns" {
     "DJANGO_SENTRY_DSN"              = aws_ssm_parameter.django_sentry_dsn.arn
     "DJANGO_SETTINGS_MODULE"         = aws_ssm_parameter.django_settings_module.arn
     "DJANGO_SLACK_BOT_TOKEN"         = aws_ssm_parameter.django_slack_bot_token.arn
+    "DJANGO_MEILISEARCH_API_KEY"     = var.meilisearch_api_key_arn
+    "DJANGO_MEILISEARCH_URL"         = var.meilisearch_url_arn
+    "DJANGO_SEARCH_BACKEND"          = aws_ssm_parameter.django_search_backend.arn
     "DJANGO_SLACK_SIGNING_SECRET"    = aws_ssm_parameter.django_slack_signing_secret.arn
     "GITHUB_TOKEN"                   = aws_ssm_parameter.github_token.arn
     },

@@ -412,6 +412,27 @@ module "migrate_task" {
   use_fargate_spot             = false
 }
 
+module "search_reindex_task" {
+  source = "./modules/task"
+
+  aws_region                   = var.aws_region
+  command                      = ["/bin/sh", "-c", "EXEC_MODE=direct make search-reindex"]
+  common_tags                  = var.common_tags
+  container_parameters_arns    = var.container_parameters_arns
+  cpu                          = var.search_reindex_task_cpu
+  ecs_cluster_arn              = aws_ecs_cluster.main.arn
+  ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
+  environment                  = var.environment
+  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  kms_key_arn                  = var.kms_key_arn
+  memory                       = var.search_reindex_task_memory
+  private_subnet_ids           = var.private_subnet_ids
+  project_name                 = var.project_name
+  security_group_ids           = [var.ecs_sg_id]
+  task_name                    = "search-reindex"
+  use_fargate_spot             = false
+}
+
 module "load_data_task" {
   source = "./modules/task"
 

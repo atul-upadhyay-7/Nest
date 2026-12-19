@@ -46,6 +46,17 @@ variable "redis_port" {
   }
 }
 
+variable "search_port" {
+  description = "The port for the search service."
+  type        = number
+  default     = 7700
+
+  validation {
+    condition     = var.search_port > 0 && var.search_port < 65536
+    error_message = "search_port must be between 1 and 65535."
+  }
+}
+
 variable "vpc_endpoint_sg_id" {
   description = "Security group ID for VPC endpoints (null if VPC endpoints disabled)."
   type        = string

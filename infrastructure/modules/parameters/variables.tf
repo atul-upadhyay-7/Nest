@@ -82,6 +82,17 @@ variable "environment" {
   type        = string
 }
 
+variable "meilisearch_api_key_arn" {
+  description = "The SSM Parameter ARN of the Meilisearch API key."
+  type        = string
+  sensitive   = true
+}
+
+variable "meilisearch_url_arn" {
+  description = "The SSM Parameter ARN of the Meilisearch URL."
+  type        = string
+}
+
 variable "next_server_csrf_url" {
   description = "The server-side CSRF URL for Next.js SSR (e.g., https://nest.owasp.dev/csrf/)."
   type        = string
@@ -106,6 +117,17 @@ variable "redis_password_arn" {
   description = "The SSM Parameter ARN of password of the Redis cache."
   type        = string
   sensitive   = true
+}
+
+variable "search_backend" {
+  description = "The search backend Django uses (algolia or meilisearch)."
+  type        = string
+  default     = "algolia"
+
+  validation {
+    condition     = contains(["algolia", "meilisearch"], var.search_backend)
+    error_message = "search_backend must be either 'algolia' or 'meilisearch'."
+  }
 }
 
 variable "slack_bot_token_suffix" {

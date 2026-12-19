@@ -126,6 +126,16 @@ resource "aws_security_group_rule" "backend_to_redis" {
   type                     = "egress"
 }
 
+resource "aws_security_group_rule" "backend_to_search" {
+  description              = "Allow traffic to the search service"
+  from_port                = var.search_port
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.backend.id
+  source_security_group_id = aws_security_group.search.id
+  to_port                  = var.search_port
+  type                     = "egress"
+}
+
 resource "aws_security_group_rule" "backend_to_vpc_endpoints" {
   count                    = var.enable_vpc_endpoint_rules ? 1 : 0
   description              = "Allow HTTPS to VPC endpoints"
@@ -185,6 +195,16 @@ resource "aws_security_group_rule" "task_to_redis" {
   security_group_id        = aws_security_group.tasks.id
   source_security_group_id = aws_security_group.redis.id
   to_port                  = var.redis_port
+  type                     = "egress"
+}
+
+resource "aws_security_group_rule" "task_to_search" {
+  description              = "Allow traffic to the search service"
+  from_port                = var.search_port
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.tasks.id
+  source_security_group_id = aws_security_group.search.id
+  to_port                  = var.search_port
   type                     = "egress"
 }
 
@@ -350,5 +370,73 @@ resource "aws_security_group_rule" "redis_from_task" {
   security_group_id        = aws_security_group.redis.id
   source_security_group_id = aws_security_group.tasks.id
   to_port                  = var.redis_port
+  type                     = "ingress"
+}
+
+resource "aws_security_group" "search" {
+  description = "Security group for the Meilisearch search service"
+  name        = "${var.project_name}-${var.environment}-search-sg"
+  tags = merge(var.common_tags, {
+    Name = "${var.project_name}-${var.environment}-search-sg"
+  })
+  vpc_id = var.vpc_id
+}
+
+resource "aws_security_group_rule" "search_from_backend" {
+  description              = "Search from backend"
+  from_port                = var.search_port
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.search.id
+  source_security_group_id = aws_security_group.backend.id
+  to_port                  = var.search_port
+  type                     = "ingress"
+}
+
+resource "aws_security_group_rule" "search_from_task" {
+  description              = "Search from ECS Task"
+  from_port                = var.search_port
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.search.id
+  source_security_group_id = aws_security_group.tasks.id
+  to_port                  = var.search_port
+  type                     = "ingress"
+}
+
+resource "aws_security_group_rule" "search_https" {
+  cidr_blocks       = ["0.0.0.0/0"]
+  description       = "Allow HTTPS for external API calls"
+  from_port         = 443
+  protocol          = "tcp"
+  security_group_id = aws_security_group.search.id
+  to_port           = 443
+  type              = "egress"
+}
+
+resource "aws_security_group_rule" "search_to_efs" {
+  description              = "Allow traffic to the EFS mount targets"
+  from_port                = 2049
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.search.id
+  source_security_group_id = aws_security_group.search_efs.id
+  to_port                  = 2049
+  type                     = "egress"
+}
+
+resource "aws_security_group" "search_efs" {
+  description = "Security group for the Meilisearch EFS mount targets"
+  name        = "${var.project_name}-${var.environment}-search-efs-sg"
+  tags = merge(var.common_tags, {
+    Name = "${var.project_name}-${var.environment}-search-efs-sg"
+  })
+  vpc_id = var.vpc_id
+}
+
+resource "aws_security_group_rule" "search_efs_from_search" {
+  description              = "NFS from the search service"
+  from_port                = 2049
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.search_efs.id
+  source_security_group_id = aws_security_group.search.id
+  to_port                  = 2049
   type                     = "ingress"
 }
