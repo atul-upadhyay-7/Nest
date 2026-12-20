@@ -73,4 +73,5 @@ jobs:
       frontend_min_count: 2
       frontend_use_fargate_spot: false
       release_tag: ${{ github.event.release.tag_name }}
+      search_backend: algolia
       tasks_use_fargate_spot: false

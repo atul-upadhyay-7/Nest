@@ -20,6 +20,7 @@ variables {
   django_db_user                = "nest_user"
   django_redis_host             = "redis.example.com"
   django_release_version        = "1.0.0"
+  django_meilisearch_url        = "http://search.nest-test.local:7700"
   django_settings_module        = "settings.staging"
   environment                   = "test"
   next_server_csrf_url          = "https://nest.owasp.dev/csrf"

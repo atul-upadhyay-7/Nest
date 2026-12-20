@@ -23,6 +23,7 @@
 | <a name="module_owasp_create_snapshot_task"></a> [owasp\_create\_snapshot\_task](#module\_owasp\_create\_snapshot\_task) | ./modules/task | n/a |
 | <a name="module_owasp_update_project_health_metrics_task"></a> [owasp\_update\_project\_health\_metrics\_task](#module\_owasp\_update\_project\_health\_metrics\_task) | ./modules/task | n/a |
 | <a name="module_owasp_update_project_health_scores_task"></a> [owasp\_update\_project\_health\_scores\_task](#module\_owasp\_update\_project\_health\_scores\_task) | ./modules/task | n/a |
+| <a name="module_search_reindex_task"></a> [search\_reindex\_task](#module\_search\_reindex\_task) | ./modules/task | n/a |
 | <a name="module_slack_sync_data_task"></a> [slack\_sync\_data\_task](#module\_slack\_sync\_data\_task) | ./modules/task | n/a |
 | <a name="module_sync_data_task"></a> [sync\_data\_task](#module\_sync\_data\_task) | ./modules/task | n/a |
 
@@ -74,6 +75,8 @@
 | <a name="input_migrate_task_memory"></a> [migrate\_task\_memory](#input\_migrate\_task\_memory) | The memory for the migrate task. | `string` | `"1024"` | no |
 | <a name="input_private_subnet_ids"></a> [private\_subnet\_ids](#input\_private\_subnet\_ids) | Private subnet IDs for ECS tasks. | `list(string)` | n/a | yes |
 | <a name="input_project_name"></a> [project\_name](#input\_project\_name) | The name of the project. | `string` | n/a | yes |
+| <a name="input_search_reindex_task_cpu"></a> [search\_reindex\_task\_cpu](#input\_search\_reindex\_task\_cpu) | The CPU for the search-reindex task. | `string` | `"512"` | no |
+| <a name="input_search_reindex_task_memory"></a> [search\_reindex\_task\_memory](#input\_search\_reindex\_task\_memory) | The memory for the search-reindex task. | `string` | `"1024"` | no |
 | <a name="input_secret_arns"></a> [secret\_arns](#input\_secret\_arns) | Secrets Manager ARNs the tasks execution role may read. | `set(string)` | `[]` | no |
 | <a name="input_slack_sync_data_task_cpu"></a> [slack\_sync\_data\_task\_cpu](#input\_slack\_sync\_data\_task\_cpu) | The CPU for the slack-sync-data scheduled task. | `string` | `"1024"` | no |
 | <a name="input_slack_sync_data_task_memory"></a> [slack\_sync\_data\_task\_memory](#input\_slack\_sync\_data\_task\_memory) | The memory for the slack-sync-data scheduled task. | `string` | `"2048"` | no |

@@ -147,6 +147,26 @@ resource "aws_ssm_parameter" "django_redis_use_tls" {
   value       = tostring(var.django_redis_use_tls)
 }
 
+resource "aws_ssm_parameter" "django_meilisearch_url" {
+  description = "The internal URL of the Meilisearch server."
+  name        = "/${var.project_name}/${var.environment}/DJANGO_MEILISEARCH_URL"
+  tags        = var.common_tags
+  type        = "String"
+  value       = var.django_meilisearch_url
+}
+
+resource "aws_ssm_parameter" "django_search_backend" {
+  description = "The search backend Django uses (algolia or meilisearch)."
+  name        = "/${var.project_name}/${var.environment}/DJANGO_SEARCH_BACKEND"
+  tags        = var.common_tags
+  type        = "String"
+  value       = var.search_backend
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 resource "aws_ssm_parameter" "django_settings_module" {
   description = "The location of the Django settings module to use (e.g., settings.staging, settings.production)."
   name        = "/${var.project_name}/${var.environment}/DJANGO_SETTINGS_MODULE"
