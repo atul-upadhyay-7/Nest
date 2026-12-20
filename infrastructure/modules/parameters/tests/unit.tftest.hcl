@@ -15,6 +15,8 @@ variables {
   django_release_version        = "1.0.0"
   django_settings_module        = "settings.staging"
   environment                   = "test"
+  meilisearch_api_key_arn       = "arn:aws:ssm:us-east-2:123456789012:parameter/nest/test/DJANGO_MEILISEARCH_API_KEY"
+  meilisearch_url_arn           = "arn:aws:ssm:us-east-2:123456789012:parameter/nest/test/DJANGO_MEILISEARCH_URL"
   next_server_csrf_url          = "https://nest.owasp.dev/csrf"
   next_server_graphql_url       = "https://nest.owasp.dev/graphql"
   nextauth_url                  = "https://nest.owasp.dev"
@@ -578,7 +580,7 @@ run "test_slack_bot_token_path_format" {
 run "test_django_secret_key_length" {
   command = plan
   assert {
-    condition     = random_string.django_secret_key.length == 50
+    condition     = random_password.django_secret_key.length == 50
     error_message = "Django secret key must be 50 characters long."
   }
 }
@@ -586,7 +588,7 @@ run "test_django_secret_key_length" {
 run "test_django_secret_key_has_special_chars" {
   command = plan
   assert {
-    condition     = random_string.django_secret_key.special == true
+    condition     = random_password.django_secret_key.special == true
     error_message = "Django secret key must include special characters."
   }
 }
@@ -594,7 +596,7 @@ run "test_django_secret_key_has_special_chars" {
 run "test_nextauth_secret_length" {
   command = plan
   assert {
-    condition     = random_string.nextauth_secret.length == 32
+    condition     = random_password.nextauth_secret.length == 32
     error_message = "NextAuth secret must be 32 characters long."
   }
 }
@@ -602,7 +604,61 @@ run "test_nextauth_secret_length" {
 run "test_nextauth_secret_has_special_chars" {
   command = plan
   assert {
-    condition     = random_string.nextauth_secret.special == true
+    condition     = random_password.nextauth_secret.special == true
     error_message = "NextAuth secret must include special characters."
+  }
+}
+
+run "test_django_search_backend_path_format" {
+  command = plan
+
+  assert {
+    condition     = aws_ssm_parameter.django_search_backend.name == "/${var.project_name}/${var.environment}/DJANGO_SEARCH_BACKEND"
+    error_message = "DJANGO_SEARCH_BACKEND must follow path: /{project}/{environment}/DJANGO_SEARCH_BACKEND."
+  }
+}
+
+run "test_django_search_backend_defaults_to_algolia" {
+  command = plan
+
+  assert {
+    condition     = aws_ssm_parameter.django_search_backend.value == "algolia"
+    error_message = "The search backend must default to algolia so merging changes nothing until it is switched."
+  }
+}
+
+run "test_django_search_backend_accepts_meilisearch" {
+  command = plan
+
+  variables {
+    search_backend = "meilisearch"
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.django_search_backend.value == "meilisearch"
+    error_message = "search_backend must be able to switch Django to Meilisearch."
+  }
+}
+
+run "test_invalid_search_backend" {
+  command = plan
+
+  variables {
+    search_backend = "elasticsearch"
+  }
+
+  expect_failures = [var.search_backend]
+}
+
+run "test_meilisearch_parameters_in_django_map" {
+  command = plan
+
+  assert {
+    condition = (
+      output.django_ssm_parameter_arns["DJANGO_MEILISEARCH_API_KEY"] == var.meilisearch_api_key_arn &&
+      output.django_ssm_parameter_arns["DJANGO_MEILISEARCH_URL"] == var.meilisearch_url_arn &&
+      output.django_ssm_parameter_arns["DJANGO_SEARCH_BACKEND"] == aws_ssm_parameter.django_search_backend.arn
+    )
+    error_message = "The backend task must receive the Meilisearch URL, API key and backend switch."
   }
 }

@@ -689,3 +689,66 @@ run "test_frontend_to_vpc_endpoints_rule_type" {
     error_message = "Frontend to VPC endpoints rule must be of type egress."
   }
 }
+run "test_search_security_group_name_format" {
+  command = plan
+
+  assert {
+    condition     = aws_security_group.search.name == "${var.project_name}-${var.environment}-search-sg"
+    error_message = "Search security group name must follow format: {project}-{environment}-search-sg."
+  }
+
+  assert {
+    condition     = aws_security_group.search_efs.name == "${var.project_name}-${var.environment}-search-efs-sg"
+    error_message = "Search EFS security group name must follow format: {project}-{environment}-search-efs-sg."
+  }
+}
+
+run "test_search_ingress_ports" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      aws_security_group_rule.search_from_backend.from_port == var.search_port,
+      aws_security_group_rule.search_from_backend.to_port == var.search_port,
+      aws_security_group_rule.search_from_backend.type == "ingress",
+      aws_security_group_rule.search_from_task.from_port == var.search_port,
+      aws_security_group_rule.search_from_task.type == "ingress",
+    ])
+    error_message = "The search service must accept its own port from the backend and the ECS tasks."
+  }
+
+  assert {
+    condition = alltrue([
+      aws_security_group_rule.backend_to_search.from_port == var.search_port,
+      aws_security_group_rule.backend_to_search.type == "egress",
+      aws_security_group_rule.task_to_search.from_port == var.search_port,
+      aws_security_group_rule.task_to_search.type == "egress",
+    ])
+    error_message = "The backend and the ECS tasks must be allowed to reach the search service."
+  }
+}
+
+run "test_search_efs_rule_port" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      aws_security_group_rule.search_to_efs.from_port == 2049,
+      aws_security_group_rule.search_to_efs.to_port == 2049,
+      aws_security_group_rule.search_to_efs.type == "egress",
+      aws_security_group_rule.search_efs_from_search.from_port == 2049,
+      aws_security_group_rule.search_efs_from_search.type == "ingress",
+    ])
+    error_message = "The search service must reach the EFS mount targets over NFS."
+  }
+}
+
+run "test_search_port_validation" {
+  command = plan
+
+  variables {
+    search_port = 70000
+  }
+
+  expect_failures = [var.search_port]
+}

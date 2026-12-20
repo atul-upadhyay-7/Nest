@@ -1,3 +1,9 @@
+output "django_secret_key" {
+  description = "The generated Django secret key used by the SSM parameter."
+  sensitive   = true
+  value       = random_password.django_secret_key.result
+}
+
 output "django_ssm_parameter_arns" {
   description = "Map of environment variable names to the ARNs of all SSM parameters (Required by Django)."
   sensitive   = true
@@ -22,6 +28,9 @@ output "django_ssm_parameter_arns" {
     "DJANGO_SENTRY_DSN"              = aws_ssm_parameter.django_sentry_dsn.arn
     "DJANGO_SETTINGS_MODULE"         = aws_ssm_parameter.django_settings_module.arn
     "DJANGO_SLACK_BOT_TOKEN"         = aws_ssm_parameter.django_slack_bot_token.arn
+    "DJANGO_MEILISEARCH_API_KEY"     = var.meilisearch_api_key_arn
+    "DJANGO_MEILISEARCH_URL"         = var.meilisearch_url_arn
+    "DJANGO_SEARCH_BACKEND"          = aws_ssm_parameter.django_search_backend.arn
     "DJANGO_SLACK_SIGNING_SECRET"    = aws_ssm_parameter.django_slack_signing_secret.arn
     "GITHUB_TOKEN"                   = aws_ssm_parameter.github_token.arn
     },
@@ -30,6 +39,25 @@ output "django_ssm_parameter_arns" {
       "DJANGO_GITHUB_APP_INSTALLATION_ID"             = aws_ssm_parameter.django_github_app_installation_id[0].arn
       "NEST_GITHUB_APP_PRIVATE_KEY"                   = aws_ssm_parameter.nest_github_app_private_key[0].arn
       "SLACK_BOT_TOKEN_${var.slack_bot_token_suffix}" = aws_ssm_parameter.slack_bot_token[0].arn
+    } : {}
+  )
+}
+
+output "external_secret_values" {
+  description = "Map of environment variables to the values of externally managed SSM parameters."
+  sensitive   = true
+  value = merge({
+    DJANGO_ALGOLIA_WRITE_API_KEY     = aws_ssm_parameter.django_algolia_write_api_key.value
+    DJANGO_OPEN_AI_SECRET_KEY        = aws_ssm_parameter.django_open_ai_secret_key.value
+    DJANGO_SENTRY_DSN                = aws_ssm_parameter.django_sentry_dsn.value
+    DJANGO_SLACK_BOT_TOKEN           = aws_ssm_parameter.django_slack_bot_token.value
+    DJANGO_SLACK_SIGNING_SECRET      = aws_ssm_parameter.django_slack_signing_secret.value
+    GITHUB_TOKEN                     = aws_ssm_parameter.github_token.value
+    NEXT_SERVER_GITHUB_CLIENT_SECRET = aws_ssm_parameter.next_server_github_client_secret.value
+    },
+    var.enable_additional_parameters ? {
+      NEST_GITHUB_APP_PRIVATE_KEY                     = aws_ssm_parameter.nest_github_app_private_key[0].value
+      "SLACK_BOT_TOKEN_${var.slack_bot_token_suffix}" = aws_ssm_parameter.slack_bot_token[0].value
     } : {}
   )
 }
@@ -46,4 +74,10 @@ output "frontend_ssm_parameter_arns" {
     "NEXTAUTH_SECRET"                  = aws_ssm_parameter.nextauth_secret.arn
     "NEXTAUTH_URL"                     = aws_ssm_parameter.nextauth_url.arn
   }
+}
+
+output "nextauth_secret" {
+  description = "The OpenTofu-generated secret key for NextAuth."
+  sensitive   = true
+  value       = random_password.nextauth_secret.result
 }

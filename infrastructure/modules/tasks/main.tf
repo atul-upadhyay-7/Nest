@@ -1,10 +1,10 @@
 terraform {
-  required_version = "~> 1.17.0"
+  required_version = "~> 1.13.0"
 
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.71.0"
+      version = "~> 6.73.0"
     }
   }
 }
@@ -409,6 +409,27 @@ module "migrate_task" {
   project_name                 = var.project_name
   security_group_ids           = [var.ecs_sg_id]
   task_name                    = "migrate"
+  use_fargate_spot             = false
+}
+
+module "search_reindex_task" {
+  source = "./modules/task"
+
+  aws_region                   = var.aws_region
+  command                      = ["/bin/sh", "-c", "EXEC_MODE=direct make search-reindex"]
+  common_tags                  = var.common_tags
+  container_parameters_arns    = var.container_parameters_arns
+  cpu                          = var.search_reindex_task_cpu
+  ecs_cluster_arn              = aws_ecs_cluster.main.arn
+  ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
+  environment                  = var.environment
+  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  kms_key_arn                  = var.kms_key_arn
+  memory                       = var.search_reindex_task_memory
+  private_subnet_ids           = var.private_subnet_ids
+  project_name                 = var.project_name
+  security_group_ids           = [var.ecs_sg_id]
+  task_name                    = "search-reindex"
   use_fargate_spot             = false
 }
 

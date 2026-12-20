@@ -23,6 +23,8 @@ variables {
   django_release_version        = "1.0.0"
   django_settings_module        = "settings.staging"
   environment                   = "test"
+  meilisearch_api_key_arn       = "arn:aws:ssm:us-east-1:000000000000:parameter/nest/test/DJANGO_MEILISEARCH_API_KEY"
+  meilisearch_url_arn           = "arn:aws:ssm:us-east-1:000000000000:parameter/nest/test/DJANGO_MEILISEARCH_URL"
   next_server_csrf_url          = "https://nest.owasp.dev/csrf"
   next_server_graphql_url       = "https://nest.owasp.dev/graphql"
   nextauth_url                  = "https://nest.owasp.dev"

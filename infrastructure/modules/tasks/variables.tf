@@ -105,7 +105,7 @@ variable "mentorship_sync_modules_data_task_cpu" {
 variable "mentorship_sync_modules_data_task_memory" {
   description = "The memory for the mentorship-sync-modules-data task."
   type        = string
-  default     = "1024"
+  default     = "2048"
 }
 
 variable "migrate_task_cpu" {
@@ -133,6 +133,18 @@ variable "private_subnet_ids" {
 variable "project_name" {
   description = "The name of the project."
   type        = string
+}
+
+variable "search_reindex_task_cpu" {
+  description = "The CPU for the search-reindex task."
+  type        = string
+  default     = "512"
+}
+
+variable "search_reindex_task_memory" {
+  description = "The memory for the search-reindex task."
+  type        = string
+  default     = "1024"
 }
 
 variable "sync_data_task_cpu" {

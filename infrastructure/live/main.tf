@@ -1,10 +1,10 @@
 terraform {
-  required_version = "~> 1.17.0"
+  required_version = "~> 1.13.0"
 
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.71.0"
+      version = "~> 6.73.0"
     }
     # tflint-ignore: terraform_unused_required_providers
     random = {
@@ -70,16 +70,17 @@ module "backend" {
 module "cache" {
   source = "../modules/cache"
 
-  common_tags           = local.common_tags
-  environment           = var.environment
-  kms_key_arn           = module.kms.key_arn
-  project_name          = var.project_name
-  redis_engine_version  = var.redis_engine_version
-  redis_node_type       = var.redis_node_type
-  redis_num_cache_nodes = var.redis_num_cache_nodes
-  redis_port            = var.redis_port
-  security_group_ids    = [module.security.redis_sg_id]
-  subnet_ids            = module.networking.private_subnet_ids
+  common_tags                    = local.common_tags
+  environment                    = var.environment
+  kms_key_arn                    = module.kms.key_arn
+  project_name                   = var.project_name
+  redis_engine_version           = var.redis_engine_version
+  redis_node_type                = var.redis_node_type
+  redis_num_cache_nodes          = var.redis_num_cache_nodes
+  redis_port                     = var.redis_port
+  secret_recovery_window_in_days = var.secret_recovery_window_in_days
+  security_group_ids             = [module.security.redis_sg_id]
+  subnet_ids                     = module.networking.private_subnet_ids
 }
 
 module "database" {
@@ -192,13 +193,49 @@ module "parameters" {
   django_release_version        = var.django_release_version
   django_settings_module        = var.django_settings_module
   enable_additional_parameters  = var.enable_additional_parameters
+  meilisearch_api_key_arn       = module.search.meilisearch_api_key_arn
+  meilisearch_url_arn           = module.search.meilisearch_url_arn
   environment                   = var.environment
   next_server_csrf_url          = "https://${var.domain_name}/csrf/"
   next_server_graphql_url       = "https://${var.domain_name}/graphql/"
   nextauth_url                  = "https://${var.domain_name}"
   project_name                  = var.project_name
   redis_password_arn            = module.cache.redis_password_arn
+  search_backend                = var.search_backend
   slack_bot_token_suffix        = var.slack_bot_token_suffix
+}
+
+module "search" {
+  source = "../modules/search"
+
+  aws_region                     = var.aws_region
+  common_tags                    = local.common_tags
+  container_cpu                  = 512
+  container_memory               = 1024
+  efs_security_group_id          = module.security.search_efs_sg_id
+  environment                    = var.environment
+  kms_key_arn                    = module.kms.key_arn
+  private_subnet_ids             = module.networking.private_subnet_ids
+  project_name                   = var.project_name
+  search_security_group_id       = module.security.search_sg_id
+  secret_recovery_window_in_days = var.secret_recovery_window_in_days
+  use_fargate_spot               = var.backend_use_fargate_spot
+  vpc_id                         = module.networking.vpc_id
+}
+
+module "secrets" {
+  source = "../modules/secrets"
+
+  common_tags                    = local.common_tags
+  django_secret_key              = module.parameters.django_secret_key
+  enable_additional_secrets      = var.enable_additional_parameters
+  environment                    = var.environment
+  external_secret_values         = module.parameters.external_secret_values
+  kms_key_arn                    = module.kms.key_arn
+  nextauth_secret                = module.parameters.nextauth_secret
+  project_name                   = var.project_name
+  secret_recovery_window_in_days = var.secret_recovery_window_in_days
+  slack_bot_token_suffix         = var.slack_bot_token_suffix
 }
 
 module "security" {
@@ -211,6 +248,7 @@ module "security" {
   environment               = var.environment
   project_name              = var.project_name
   redis_port                = var.redis_port
+  search_port               = 7700
   vpc_endpoint_sg_id        = module.networking.vpc_endpoint_security_group_id
   vpc_id                    = module.networking.vpc_id
 }

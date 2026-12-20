@@ -105,12 +105,21 @@ on:
         description: Release version to deploy
         required: true
         type: string
+      search_backend:
+        description: Search backend Django uses (algolia or meilisearch)
+        required: false
+        default: algolia
+        type: string
+      search_reindex_task_definition:
+        description: ECS task definition for the search reindex task
+        required: true
+        type: string
       tasks_use_fargate_spot:
         description: Use Fargate spot for tasks
         required: true
         type: boolean
       tf_state_key:
-        description: Terraform state key
+        description: OpenTofu state key
         required: true
         type: string
     secrets:
@@ -153,7 +162,7 @@ jobs:
           persist-credentials: false
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5  # v6.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -165,13 +174,13 @@ jobs:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ inputs.aws_role_name }}
 
       - name: Login to Amazon ECR
-        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd  # v2.1.7
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783  # v2.2.0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003  # v4.4.0
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532  # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
 
       - name: Verify release image signatures
         run: |
@@ -186,7 +195,7 @@ jobs:
       - name: Apply infrastructure changes
         uses: ./.github/actions/apply-infrastructure-changes
         with:
-          summary-title: Terraform Plan Output
+          summary-title: OpenTofu Plan Output
           tfbackend-path: infrastructure/live/terraform.tfbackend
           tfbackend-content: |
             bucket="${{ secrets.TF_STATE_BUCKET_NAME }}"
@@ -222,22 +231,34 @@ jobs:
             frontend_use_fargate_spot=${{ inputs.frontend_use_fargate_spot }}
             frontend_image_tag="${{ inputs.release_version }}"
             project_name="nest"
+            search_backend="${{ inputs.search_backend }}"
             tasks_use_fargate_spot=${{ inputs.tasks_use_fargate_spot }}
           working-directory: infrastructure/live
 
-      - name: Capture terraform outputs
+      - name: Capture OpenTofu outputs
         id: tf-outputs
         run: |
           {
-            echo "backend_cluster_name=$(terraform output -raw backend_cluster_name)"
-            echo "backend_service_name=$(terraform output -raw backend_service_name)"
-            echo "frontend_cluster_name=$(terraform output -raw frontend_cluster_name)"
-            echo "frontend_service_name=$(terraform output -raw frontend_service_name)"
-            echo "tasks_cluster_name=$(terraform output -raw tasks_cluster_name)"
-            echo "tasks_security_group_id=$(terraform output -raw tasks_security_group_id)"
-            echo "tasks_subnet_ids=$(terraform output -json tasks_subnet_ids | jq -r 'join(",")')"
+            echo "backend_cluster_name=$(tofu output -raw backend_cluster_name)"
+            echo "backend_service_name=$(tofu output -raw backend_service_name)"
+            echo "frontend_cluster_name=$(tofu output -raw frontend_cluster_name)"
+            echo "frontend_service_name=$(tofu output -raw frontend_service_name)"
+            echo "search_cluster_name=$(tofu output -raw search_cluster_name)"
+            echo "search_service_name=$(tofu output -raw search_service_name)"
+            echo "tasks_cluster_name=$(tofu output -raw tasks_cluster_name)"
+            echo "tasks_security_group_id=$(tofu output -raw tasks_security_group_id)"
+            echo "tasks_subnet_ids=$(tofu output -json tasks_subnet_ids | jq -r 'join(",")')"
           } >> "$GITHUB_OUTPUT"
         working-directory: infrastructure/live
+
+      - name: Wait for search service stability
+        env:
+          CLUSTER_NAME: ${{ steps.tf-outputs.outputs.search_cluster_name }}
+          SERVICE_NAME: ${{ steps.tf-outputs.outputs.search_service_name }}
+        run: |
+          aws ecs wait services-stable \
+            --cluster "$CLUSTER_NAME" \
+            --services "$SERVICE_NAME"
 
       - name: Run ECS migrate task
         id: migrate-task
@@ -309,6 +330,36 @@ jobs:
           fi
 
           echo "Index-data task started successfully (runs async, ~30 min)"
+
+      - name: Run ECS search-reindex task
+        env:
+          CLUSTER_NAME: ${{ steps.tf-outputs.outputs.tasks_cluster_name }}
+          TASK_DEFINITION: ${{ inputs.search_reindex_task_definition }}
+          TASKS_SECURITY_GROUP_ID: ${{ steps.tf-outputs.outputs.tasks_security_group_id }}
+          TASKS_SUBNET_IDS: ${{ steps.tf-outputs.outputs.tasks_subnet_ids }}
+        run: |
+          RESPONSE=$(aws ecs run-task \
+            --cluster "$CLUSTER_NAME" \
+            --task-definition "$TASK_DEFINITION" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[$TASKS_SUBNET_IDS],securityGroups=[$TASKS_SECURITY_GROUP_ID],assignPublicIp=DISABLED}")
+
+          FAILURE_COUNT=$(echo "$RESPONSE" | jq '.failures | length')
+          TASK_COUNT=$(echo "$RESPONSE" | jq '.tasks | length')
+
+          if [ "$FAILURE_COUNT" -gt 0 ]; then
+            echo "Error: ECS run-task for $TASK_DEFINITION on cluster $CLUSTER_NAME returned failures:"
+            echo "$RESPONSE" | jq '.failures'
+            exit 1
+          fi
+
+          if [ "$TASK_COUNT" -eq 0 ]; then
+            echo "Error: ECS run-task for $TASK_DEFINITION on cluster $CLUSTER_NAME returned no tasks"
+            echo "$RESPONSE"
+            exit 1
+          fi
+
+          echo "Search-reindex task started successfully"
 
       - name: Wait for backend service stability
         env:
